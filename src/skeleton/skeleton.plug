@@ -3,7 +3,10 @@ Name = Skeleton
 Module = skeleton
 
 [Documentation]
-Description = An Err plugin skeleton
+Description = An Errbot plugin skeleton
 
 [Python]
 Version = 3
+
+[Errbot]
+min = 6.1.0

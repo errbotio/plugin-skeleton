@@ -1,4 +1,5 @@
 import importlib.metadata
+import threading
 from pathlib import Path
 from unittest.mock import patch
 
@@ -80,14 +81,27 @@ class TestSkeletonPlugin:
         assert plugin.callback_message(msg) is None
         assert plugin.callback_botmessage(msg) is None
 
+        cb_msg_called = threading.Event()
+        cb_botmsg_called = threading.Event()
+        orig_cb_msg = plugin.callback_message
+        orig_cb_botmsg = plugin.callback_botmessage
+
+        def on_msg(message):
+            cb_msg_called.set()
+            return orig_cb_msg(message)
+
+        def on_botmsg(message):
+            cb_botmsg_called.set()
+            return orig_cb_botmsg(message)
+
         with (
-            patch.object(plugin, "callback_message", wraps=plugin.callback_message) as mock_cb_msg,
-            patch.object(plugin, "callback_botmessage", wraps=plugin.callback_botmessage) as mock_cb_botmsg,
+            patch.object(plugin, "callback_message", side_effect=on_msg),
+            patch.object(plugin, "callback_botmessage", side_effect=on_botmsg),
         ):
             testbot.push_message("!example")
             assert testbot.pop_message() == "Example"
-            mock_cb_msg.assert_called()
-            mock_cb_botmsg.assert_called()
+            assert cb_msg_called.wait(timeout=5)
+            assert cb_botmsg_called.wait(timeout=5)
 
         testbot.push_message("!plugin deactivate Skeleton")
         assert "deactivated" in testbot.pop_message()
